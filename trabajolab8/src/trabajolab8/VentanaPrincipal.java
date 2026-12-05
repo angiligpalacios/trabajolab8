@@ -41,10 +41,12 @@ import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.Timer;
+import javax.swing.event.ListSelectionEvent;
+import javax.swing.event.ListSelectionListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 public class VentanaPrincipal extends JFrame {
- private ListaReproduccion lista = new ListaReproduccion();
+    private ListaReproduccion lista = new ListaReproduccion();
     private Reproductor reproductor = new Reproductor();
     private DefaultListModel<Cancion> modelo = new DefaultListModel<Cancion>();
     private JList<Cancion> vista = new JList<Cancion>(modelo);
@@ -100,7 +102,7 @@ public class VentanaPrincipal extends JFrame {
         reproductor.setAlFallo(new Runnable() {
             public void run() {
                 parar();
-                avisar("No se pudo reproducir. Usa un archivo WAV.");
+                avisar("No se pudo reproducir ese archivo.");
             }
         });
 
@@ -108,8 +110,8 @@ public class VentanaPrincipal extends JFrame {
         ponerEventos();
         revisarBotones();
 
-        Timer reloj = new Timer(200, new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent e) {
+        Timer reloj = new Timer(200, new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
                 mover();
             }
         });
@@ -120,7 +122,7 @@ public class VentanaPrincipal extends JFrame {
     }
 
     private void ArrayListCargar() {
-        java.util.ArrayList<Cancion> guardadas = ArchivoBinario.cargar();
+        ArrayList<Cancion> guardadas = ArchivoBinario.cargar();
         for (int i = 0; i < guardadas.size(); i++) {
             Cancion c = guardadas.get(i);
             lista.agregar(c);
@@ -216,23 +218,26 @@ public class VentanaPrincipal extends JFrame {
     }
 
     private void ponerEventos() {
-        btnAdd.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent e) {
+        btnAdd.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
                 agregar();
             }
         });
-        btnSelect.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent e) {
+        btnSelect.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
                 seleccionar();
             }
         });
-        btnRemove.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent e) {
+        btnRemove.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
                 eliminar();
             }
         });
-        btnPlay.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent e) {
+        btnPlay.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                if (lista.getElegida() == null) {
+                    seleccionar();
+                }
                 Cancion c = lista.getElegida();
                 if (c == null) {
                     return;
@@ -246,18 +251,25 @@ public class VentanaPrincipal extends JFrame {
                 revisarBotones();
             }
         });
-        btnPause.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent e) {
+        btnPause.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
                 reproductor.pause();
                 revisarBotones();
             }
         });
-        btnStop.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent e) {
+        btnStop.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
                 reproductor.stop();
                 barra.setValue(0);
                 lblTiempo.setText("0:00");
                 revisarBotones();
+            }
+        });
+        vista.addListSelectionListener(new ListSelectionListener() {
+            public void valueChanged(ListSelectionEvent e) {
+                if (!e.getValueIsAdjusting()) {
+                    revisarBotones();
+                }
             }
         });
     }
@@ -265,7 +277,7 @@ public class VentanaPrincipal extends JFrame {
     private void agregar() {
         JFileChooser buscador = new JFileChooser();
         buscador.setDialogTitle("Agregar canción");
-        buscador.setFileFilter(new FileNameExtensionFilter("Audio WAV", "wav", "aiff", "au"));
+        buscador.setFileFilter(new FileNameExtensionFilter("Audio", "mp3", "wav", "aiff", "au"));
         if (buscador.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
             return;
         }
@@ -277,8 +289,8 @@ public class VentanaPrincipal extends JFrame {
         JLabel lblFoto = new JLabel("Sin imagen");
         final File[] fotoElegida = new File[1];
         JButton btnFoto = new JButton("Imagen");
-        btnFoto.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent e) {
+        btnFoto.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
                 JFileChooser buscadorFoto = new JFileChooser();
                 buscadorFoto.setDialogTitle("Imagen del álbum");
                 buscadorFoto.setFileFilter(new FileNameExtensionFilter("Imagen", "png", "jpg", "jpeg"));
@@ -368,7 +380,7 @@ public class VentanaPrincipal extends JFrame {
 
     private void medir(Cancion c) {
         try {
-            AudioInputStream entrada = AudioSystem.getAudioInputStream(new File(c.getArchivo()));
+            AudioInputStream entrada = Reproductor.abrir(new File(c.getArchivo()));
             Clip prueba = AudioSystem.getClip();
             prueba.open(entrada);
             c.setDuracion(prueba.getMicrosecondLength() / 1000000.0);
@@ -383,7 +395,6 @@ public class VentanaPrincipal extends JFrame {
             }
             ArchivoBinario.guardar(lista.getLista());
         } catch (Exception e) {
-            // Si no es WAV, la canción se queda en la lista sin duración.
         }
     }
 
@@ -446,12 +457,19 @@ public class VentanaPrincipal extends JFrame {
 
     private void revisarBotones() {
         boolean marcada = vista.getSelectedValue() != null;
-        boolean hay = lista.getElegida() != null;
+        boolean hay = lista.getElegida() != null || marcada;
         btnPlay.setEnabled(hay);
         btnPause.setEnabled(reproductor.getEstado() == Reproductor.PLAY);
         btnStop.setEnabled(reproductor.getEstado() != Reproductor.STOP);
         btnSelect.setEnabled(marcada);
         btnRemove.setEnabled(marcada);
+        if (hay) {
+            btnPlay.setBackground(new Color(194, 65, 12));
+            btnPlay.setForeground(Color.WHITE);
+        } else {
+            btnPlay.setBackground(new Color(210, 205, 198));
+            btnPlay.setForeground(new Color(120, 115, 108));
+        }
     }
 
     private void avisar(String msg) {
@@ -504,5 +522,5 @@ public class VentanaPrincipal extends JFrame {
         }
         int s = (int) seg;
         return (s / 60) + ":" + String.format("%02d", s % 60);
-    }   
+    }
 }

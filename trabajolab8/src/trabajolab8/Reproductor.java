@@ -3,16 +3,18 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
  */
 package trabajolab8;
+/**
+ *
+ * @author ANGILI PALACIOS
+ */
 import java.io.File;
+import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
 import javax.sound.sampled.LineEvent;
 import javax.swing.SwingUtilities;
-/**
- *
- * @author ANGILI PALACIOS
- */
+
 public class Reproductor {
     public static final int STOP = 0;
     public static final int PLAY = 1;
@@ -34,6 +36,23 @@ public class Reproductor {
         }
     };
 
+    public static AudioInputStream abrir(File archivo) throws Exception {
+        AudioInputStream in = AudioSystem.getAudioInputStream(archivo);
+        AudioFormat base = in.getFormat();
+        if (AudioFormat.Encoding.PCM_SIGNED.equals(base.getEncoding())) {
+            return in;
+        }
+        AudioFormat pcm = new AudioFormat(
+                AudioFormat.Encoding.PCM_SIGNED,
+                base.getSampleRate(),
+                16,
+                base.getChannels(),
+                base.getChannels() * 2,
+                base.getSampleRate(),
+                false);
+        return AudioSystem.getAudioInputStream(pcm, in);
+    }
+
     public void play(Cancion c) {
         if (c == null) {
             return;
@@ -48,7 +67,7 @@ public class Reproductor {
                 return;
             }
             cerrarAudio();
-            AudioInputStream entrada = AudioSystem.getAudioInputStream(new File(c.getArchivo()));
+            AudioInputStream entrada = abrir(new File(c.getArchivo()));
             audio = AudioSystem.getClip();
             audio.open(entrada);
             entrada.close();
